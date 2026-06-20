@@ -1,0 +1,348 @@
+<!--
+  Classic iPhone Camera
+  Professional-grade iPhone camera simulator
+  Model range: iPhone 2G (2007) → iPhone 11 Pro Max (2019)
+-->
+<view class="cam-root">
+
+  <!-- ════════════════════════════════════════════════════════════
+       Camera Viewfinder (full screen, behind everything)
+       ════════════════════════════════════════════════════════════ -->
+  <camera
+    id="cam"
+    class="cam-viewfinder"
+    device-position="{{facing}}"
+    flash="{{flashMode}}"
+    binderror="onCameraError"
+    bindstop="onCameraStop"
+    mode="normal"
+  />
+
+  <!-- ════════════════════════════════════════════════════════════
+       Focus & Exposure Touch Layer
+       Tap = set focus point. Slide = adjust exposure.
+       iOS Camera standard interaction model.
+       ════════════════════════════════════════════════════════════ -->
+  <view
+    class="focus-layer"
+    bindtap="onFocusTap"
+    bindtouchstart="onFocusTouchStart"
+    bindtouchmove="onFocusTouchMove"
+    bindtouchend="onFocusTouchEnd"
+  >
+    <!-- Focus Square (appears at tap point) -->
+    <view
+      wx:if="{{focusVisible}}"
+      class="focus-square {{focusActive ? 'focus-square--active' : ''}}"
+      style="left: {{focusX}}px; top: {{focusY}}px;"
+    >
+      <!-- Inner crosshair lines -->
+      <view class="focus-cross focus-cross-h"></view>
+      <view class="focus-cross focus-cross-v"></view>
+    </view>
+
+    <!-- Exposure slider (next to focus square — clean vertical bar) -->
+    <view
+      wx:if="{{focusActive && focusVisible}}"
+      class="exposure-slider-wrap"
+      style="left: {{focusX + 52}}px; top: {{focusY - 90}}px;"
+    >
+      <view class="exposure-slider-bar">
+        <view class="exposure-slider-fill {{sliderSettling ? 'exposure-slider-fill--settle' : ''}}" style="height: {{exposureFillHeight}}rpx;"></view>
+        <view class="exposure-slider-dot {{sliderSettling ? 'exposure-slider-dot--settle' : ''}}" style="bottom: {{exposureThumbPos}}rpx;"></view>
+      </view>
+      <text class="exposure-value-text">{{exposureEV >= 0 ? '+' : ''}}{{exposureEVText}}</text>
+    </view>
+  </view>
+
+  <!-- ════════════════════════════════════════════════════════════
+       Hidden Canvas — used for photo processing (exposure + color)
+       ════════════════════════════════════════════════════════════ -->
+  <canvas
+    type="2d"
+    id="processCanvas"
+    class="process-canvas"
+  />
+
+  <!-- ════════════════════════════════════════════════════════════
+       Aspect Ratio Letterbox Bars
+       Matches the selected iPhone model's screen ratio
+       ════════════════════════════════════════════════════════════ -->
+  <view
+    wx:for="{{letterboxBars}}"
+    wx:key="index"
+    class="letterbox-bar"
+    style="left:{{item.x}}rpx; top:{{item.y}}rpx; width:{{item.w}}rpx; height:{{item.h}}rpx;"
+  />
+
+  <!-- Viewfinder frame border (subtle indicator of capture area) -->
+  <view
+    wx:if="{{letterboxBars.length > 0}}"
+    class="viewfinder-frame"
+    style="left:{{viewfinderRect.x}}rpx; top:{{viewfinderRect.y}}rpx; width:{{viewfinderRect.w}}rpx; height:{{viewfinderRect.h}}rpx;"
+  />
+
+  <!-- ════════════════════════════════════════════════════════════
+       Grid Overlay (Rule of Thirds)
+       ════════════════════════════════════════════════════════════ -->
+  <view wx:if="{{showGrid}}" class="grid-overlay" style="left:{{viewfinderRect.x}}rpx; top:{{viewfinderRect.y}}rpx; width:{{viewfinderRect.w}}rpx; height:{{viewfinderRect.h}}rpx;">
+    <!-- Horizontal lines (relative to grid overlay) -->
+    <view
+      wx:for="{{gridLines.h}}"
+      wx:key="y"
+      class="grid-line-h"
+      style="top:{{item.y}}rpx;"
+    />
+    <!-- Vertical lines (relative to grid overlay) -->
+    <view
+      wx:for="{{gridLines.v}}"
+      wx:key="x"
+      class="grid-line-v"
+      style="left:{{item.x}}rpx;"
+    />
+  </view>
+
+  <!-- ════════════════════════════════════════════════════════════
+       Top Bar
+       ════════════════════════════════════════════════════════════ -->
+  <view class="top-bar" style="padding-top:{{statusBarHeight}}rpx;">
+    <!-- Row 1: Model indicator -->
+    <view class="top-bar-row top-bar-row--model">
+      <view class="model-badge" bindtap="onToggleModelPicker" hover-class="model-badge--press">
+        <text class="model-badge-text">{{model.name}}</text>
+        <text class="model-badge-chevron">▾</text>
+      </view>
+    </view>
+
+    <!-- Row 2: Camera controls -->
+    <view class="top-bar-row top-bar-row--controls">
+      <!-- Flash -->
+      <view
+        wx:if="{{model.hasFlash}}"
+        class="ctrl-btn"
+        bindtap="onCycleFlash"
+        hover-class="ctrl-btn--press"
+      >
+        <text class="ctrl-btn-label">{{flashLabel}}</text>
+      </view>
+
+      <!-- HDR -->
+      <view
+        class="ctrl-btn"
+        bindtap="onCycleHDR"
+        hover-class="ctrl-btn--press"
+      >
+        <text class="ctrl-btn-label {{hdrIndex > 0 ? 'ctrl-btn-label--active' : ''}}">{{hdrLabel}}</text>
+      </view>
+
+      <!-- Live Photo (models that support it) -->
+      <view
+        wx:if="{{model.ui.showLivePhoto}}"
+        class="ctrl-btn ctrl-btn--livephoto"
+        bindtap="onToggleLivePhoto"
+        hover-class="ctrl-btn--press"
+      >
+        <view class="livephoto-icon {{livePhotoOn ? 'livephoto-icon--on' : ''}}">
+          <view class="lp-ring lp-ring-1"></view>
+          <view class="lp-ring lp-ring-2"></view>
+          <view class="lp-ring lp-ring-3"></view>
+        </view>
+      </view>
+
+      <!-- Timer -->
+      <view
+        class="ctrl-btn ctrl-btn--timer"
+        bindtap="onCycleTimer"
+        hover-class="ctrl-btn--press"
+      >
+        <view class="timer-icon-wrap">
+          <view class="timer-circle {{timerState !== 'off' ? 'timer-circle--active' : ''}}"></view>
+          <text wx:if="{{timerState !== 'off'}}" class="timer-count">{{timerState}}</text>
+        </view>
+      </view>
+
+      <!-- Grid Toggle -->
+      <view
+        wx:if="{{model.ui.showGridToggle}}"
+        class="ctrl-btn ctrl-btn--grid"
+        bindtap="onToggleGrid"
+        hover-class="ctrl-btn--press"
+      >
+        <view class="grid-icon {{showGrid ? 'grid-icon--active' : ''}}">
+          <view class="grid-icon-row">
+            <view class="grid-icon-dot"></view>
+            <view class="grid-icon-dot"></view>
+            <view class="grid-icon-dot"></view>
+          </view>
+          <view class="grid-icon-row">
+            <view class="grid-icon-dot"></view>
+            <view class="grid-icon-dot"></view>
+            <view class="grid-icon-dot"></view>
+          </view>
+          <view class="grid-icon-row">
+            <view class="grid-icon-dot"></view>
+            <view class="grid-icon-dot"></view>
+            <view class="grid-icon-dot"></view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- ════════════════════════════════════════════════════════════
+       Bottom Bar
+       ════════════════════════════════════════════════════════════ -->
+  <view class="bottom-bar" style="padding-bottom:{{safeAreaBottom}}rpx;">
+
+    <!-- Mode Selector -->
+    <scroll-view
+      wx:if="{{model.ui.modeBarHeight > 0}}"
+      class="mode-scroll"
+      scroll-x
+      enhanced
+      show-scrollbar="{{false}}"
+      style="height:{{model.ui.modeBarHeight}}rpx;"
+    >
+      <view class="mode-list">
+        <view
+          wx:for="{{model.ui.modes}}"
+          wx:key="*this"
+          class="mode-item {{currentMode === item ? 'mode-item--active' : ''}} {{item !== 'PHOTO' ? 'mode-item--disabled' : ''}}"
+          data-mode="{{item}}"
+          bindtap="onSelectMode"
+        >
+          <text class="mode-label">{{item}}</text>
+        </view>
+      </view>
+    </scroll-view>
+
+    <!-- Zoom Control (above capture row, centered) -->
+    <view class="zoom-strip">
+      <view class="zoom-btn" bindtap="onZoomOut" hover-class="zoom-btn--press">
+        <text class="zoom-btn-text">-</text>
+      </view>
+      <text class="zoom-label">{{zoomLevel}}x</text>
+      <view class="zoom-btn" bindtap="onZoomIn" hover-class="zoom-btn--press">
+        <text class="zoom-btn-text">+</text>
+      </view>
+    </view>
+
+    <!-- Capture Row -->
+    <view class="capture-row">
+
+      <!-- Left: Filter access (non-functional placeholder for layout) -->
+      <view class="capture-side capture-side--left">
+        <view
+          wx:if="{{model.ui.showFilterIcon}}"
+          class="accessory-btn"
+        >
+          <view class="filter-icon">
+            <view class="filter-circle fc-1"></view>
+            <view class="filter-circle fc-2"></view>
+            <view class="filter-circle fc-3"></view>
+          </view>
+        </view>
+        <view wx:else class="accessory-spacer" />
+      </view>
+
+      <!-- Center: Shutter -->
+      <view class="shutter-wrap">
+        <view
+          class="shutter {{capturing ? 'shutter--press' : ''}}"
+          bindtouchstart="onShutterDown"
+          bindtouchend="onShutterUp"
+          hover-class="shutter--hover"
+        >
+          <view class="shutter-ring">
+            <view class="shutter-fill"></view>
+          </view>
+        </view>
+      </view>
+
+      <!-- Right: Flip + Thumbnail -->
+      <view class="capture-side capture-side--right">
+        <!-- Camera Flip -->
+        <view
+          wx:if="{{model.ui.showFlipCamera}}"
+          class="accessory-btn flip-btn"
+          bindtap="onFlipCamera"
+          hover-class="accessory-btn--press"
+        >
+          <view class="flip-icon-wrap">
+            <view class="flip-camera-body">
+              <view class="flip-lens-dot"></view>
+            </view>
+            <view class="flip-arc">
+              <view class="flip-arc-line"></view>
+            </view>
+          </view>
+        </view>
+        <view wx:else class="accessory-spacer" />
+
+        <!-- Thumbnail -->
+        <view
+          class="thumb-btn {{lastPhoto ? 'thumb-btn--filled' : ''}}"
+          bindtap="onOpenGallery"
+          hover-class="thumb-btn--press"
+        >
+          <image
+            wx:if="{{lastPhoto}}"
+            class="thumb-img"
+            src="{{lastPhoto}}"
+            mode="aspectFill"
+          />
+          <view wx:else class="thumb-empty" />
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- ════════════════════════════════════════════════════════════
+       Capture Flash (full-screen white flash)
+       ════════════════════════════════════════════════════════════ -->
+  <view class="cap-flash {{showFlash ? 'cap-flash--fire' : ''}}"></view>
+
+  <!-- ════════════════════════════════════════════════════════════
+       Model Picker (bottom sheet, grouped by era)
+       ════════════════════════════════════════════════════════════ -->
+  <view class="picker-overlay {{showModelPicker ? 'picker-overlay--open' : ''}}" bindtap="onCloseModelPicker">
+    <view class="picker-backdrop" catchtap="onCloseModelPicker"></view>
+    <view class="picker-sheet" catchtap="noop">
+      <!-- Handle -->
+      <view class="picker-handle"></view>
+
+      <!-- Title -->
+      <text class="picker-title">Select iPhone</text>
+
+      <!-- Model list grouped by era -->
+      <scroll-view class="picker-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+        <view wx:for="{{modelGroups}}" wx:key="era" class="picker-group">
+          <!-- Era label -->
+          <text class="picker-era">{{item.era}}</text>
+
+          <!-- Models in era -->
+          <view
+            wx:for="{{item.models}}"
+            wx:key="id"
+            wx:for-item="m"
+            class="picker-model {{currentModelId === m.id ? 'picker-model--selected' : ''}}"
+            data-id="{{m.id}}"
+            bindtap="onSelectModel"
+          >
+            <view class="picker-model-info">
+              <text class="picker-model-name">{{m.name}}</text>
+              <text class="picker-model-year">{{m.year}}</text>
+            </view>
+            <view wx:if="{{currentModelId === m.id}}" class="picker-check">
+              <text class="picker-check-text">✓</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- Bottom spacer for safe area -->
+        <view style="height: 40rpx;" />
+      </scroll-view>
+    </view>
+  </view>
+
+</view>

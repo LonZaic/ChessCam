@@ -1,0 +1,63 @@
+/**
+ * Classic iPhone Camera — Global Styles
+ *
+ * Zero-emoji, professional-grade design system.
+ * Apple SF Pro font stack with system fallbacks.
+ */
+
+/* ── Page ─────────────────────────────────────── */
+
+page {
+  --font-stack: -apple-system, BlinkMacSystemFont, 'SF Pro Display',
+    'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --accent: #f7d358;
+
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  color: #fff;
+  font-family: var(--font-stack);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  overflow: hidden;
+}
+
+/* ── Global Reset ─────────────────────────────── */
+
+view, text, image, button, navigator, swiper, swiper-item,
+scroll-view, input, textarea, video, canvas, camera {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+button {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  line-height: inherit;
+  font-family: inherit;
+}
+
+button::after {
+  border: none;
+}
+
+/* ── Utility: screen-reader only ──────────────── */
+
+.sr-only {
+  position: absolute;
+  width: 1rpx;
+  height: 1rpx;
+  padding: 0;
+  margin: -1rpx;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

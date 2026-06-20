@@ -1,0 +1,20 @@
+{
+  "description": "Classic iPhone Camera",
+  "compileType": "miniprogram",
+  "appid": "wxb3dee16e6c06d9cf",
+  "projectname": "classic-iphone-cam",
+  "libVersion": "3.5.5",
+  "setting": {
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "coverView": true,
+    "enhance": true,
+    "urlCheck": false,
+    "checkSiteMap": false
+  },
+  "editorSetting": {
+    "tabIndent": "insertSpaces",
+    "tabSize": 2
+  }
+}
